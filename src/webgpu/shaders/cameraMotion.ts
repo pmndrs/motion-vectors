@@ -20,6 +20,12 @@ import { MotionFlag } from '../../flags.js';
  * previous position. On no-surface pixels xy and w describe the far plane's
  * point, so the warp residual can still score the sky. `linearDepth`
  * (r32float) keeps this frame's linear depth for the next frame's occlusion test.
+ *
+ * `depthTex` is `texture_2d<f32>`, read only with `textureLoad`: a depth
+ * format's depth aspect and a one-channel float colour texture (`r32float`,
+ * `r16float`) both bind to it as `unfilterable-float`, and both read the
+ * stored value in `.r`, so the same depth gives the same motion bit for bit.
+ * `MotionFromDepth` declares that layout itself rather than trust `'auto'`.
  */
 export const CAMERA_MOTION_SHADER = /* wgsl */ `
 struct MotionConstants {
@@ -34,7 +40,7 @@ struct MotionConstants {
 };
 
 @group(0) @binding(0) var<uniform> M : MotionConstants;
-@group(0) @binding(1) var depthTex : texture_depth_2d;
+@group(0) @binding(1) var depthTex : texture_2d<f32>;
 @group(0) @binding(2) var motionOut : texture_storage_2d<rgba16float, write>;
 @group(0) @binding(3) var linearDepthOut : texture_storage_2d<r32float, write>;
 
@@ -42,7 +48,7 @@ struct MotionConstants {
 fn main(@builtin(global_invocation_id) gid : vec3u) {
     if (any(vec2f(gid.xy) >= M.renderSize)) { return; }
     let pixel = vec2i(gid.xy);
-    let d = textureLoad(depthTex, pixel, 0);
+    let d = textureLoad(depthTex, pixel, 0).r;
     let uv = (vec2f(gid.xy) + 0.5) * M.invRenderSize;
     let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, d, 1.0);
     let worldH = M.invViewProjJittered * ndc;
