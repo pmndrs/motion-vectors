@@ -12,7 +12,13 @@ export interface MotionFromDepthPassOptions {
 
 /** One frame's inputs to {@link MotionFromDepthPass.update} / {@link MotionFromDepthPass.encode}. */
 export interface MotionFromDepthFrame {
-    /** The depth this frame rendered (a render target's `depthTexture`), any depth format. */
+    /**
+     * The depth this frame rendered: a render target's `depthTexture` (any
+     * depth format), or a one-channel float colour texture holding device depth
+     * (`RedFormat` with `FloatType` or `HalfFloatType`, i.e. `r32float` /
+     * `r16float`, e.g. a G-buffer's depth or a `StorageTexture` a compute pass
+     * wrote). Background pixels must hold the renderer's clear depth.
+     */
     depth: THREE.Texture;
     /** The camera that rendered it, with its matrices as they were for that render. */
     camera: THREE.Camera;

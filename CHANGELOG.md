@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### `@pmndrs/motion-vectors/webgpu`
+
+- `MotionFromDepth` (and through it `MotionAnalyzer.encodeCameraMotion`)
+  reads depth from a one-channel float colour texture too: `r32float` or
+  `r16float` holding device depth, such as a deferred G-buffer's depth or
+  depth a compute pass wrote. Before, only a depth format bound
+  (`texture_depth_2d`). The shader now reads `texture_2d<f32>` through an
+  explicit `unfilterable-float` layout; a depth format, depth-stencil included,
+  gives the same products as before, bit for bit, and the same depth values
+  give the same products in either kind of texture. Other formats are refused
+  with an error naming the format. `MOTION_DEPTH_FORMATS` and
+  `MotionDepthFormat` list what it takes.
+
+### `@pmndrs/motion-vectors/three`
+
+- `MotionFromDepthPass`'s `depth` can be a `RedFormat` `FloatType` or
+  `HalfFloatType` texture holding device depth.
+
+### Lab
+
+- `npm run check:depth-formats` (`lab/depth-formats.html`,
+  `scripts/check-depth-formats.mjs`): the same frames through `MotionFromDepth`
+  and `CutDetector` from every depth format and from `r32float` / `r16float`,
+  compared byte for byte. CI runs it on SwiftShader.
+
 ## 0.1.1 (2026-11-20)
 
 ### `@pmndrs/motion-vectors/webgpu`

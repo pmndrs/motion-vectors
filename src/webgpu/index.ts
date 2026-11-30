@@ -5,8 +5,8 @@
  * warp-residual audit, the oracle comparison, luma histograms). Contract: CONTRACT.md.
  */
 export { MotionAnalyzer, decodeCompare, decodeStats, RESIDUAL_SLOTS, HISTOGRAM_SLOTS } from './MotionAnalyzer.js';
-export { MotionFromDepth } from './MotionFromDepth.js';
-export type { CameraMatrices } from './MotionFromDepth.js';
+export { MOTION_DEPTH_FORMATS, MotionFromDepth } from './MotionFromDepth.js';
+export type { CameraMatrices, MotionDepthFormat } from './MotionFromDepth.js';
 export { CutDetector, decodeCutResult } from './CutDetector.js';
 export type { CutRequest, CutResult } from './CutDetector.js';
 export { WarpingError, decodeWarpingResult } from './WarpingError.js';

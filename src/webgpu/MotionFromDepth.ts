@@ -16,6 +16,37 @@ export interface CameraMatrices {
 }
 
 /**
+ * The depth formats {@link MotionFromDepth.encode} reads: every depth format
+ * (through its depth aspect), and the one-channel float colour formats a host
+ * keeps depth in when a compute pass or a deferred G-buffer writes it. The
+ * same depth values give the same motion bit for bit in any of them.
+ */
+export const MOTION_DEPTH_FORMATS = [
+    'depth16unorm',
+    'depth24plus',
+    'depth24plus-stencil8',
+    'depth32float',
+    'depth32float-stencil8',
+    'r32float',
+    'r16float',
+] as const satisfies readonly GPUTextureFormat[];
+
+/** A format of {@link MOTION_DEPTH_FORMATS}. */
+export type MotionDepthFormat = (typeof MOTION_DEPTH_FORMATS)[number];
+
+/**
+ * The view aspect motion from depth binds a depth texture through (exported for tests).
+ * @param format - The host depth's format
+ * @returns `'depth-only'` for a depth-stencil format, `'all'` for the others
+ * @throws If {@link MOTION_DEPTH_FORMATS} doesn't hold the format
+ */
+export function depthInputAspect(format: GPUTextureFormat): GPUTextureAspect {
+    if (!(MOTION_DEPTH_FORMATS as readonly string[]).includes(format))
+        throw new Error(`MotionFromDepth: depth must be a depth format, r32float or r16float, not ${format}.`);
+    return format.endsWith('stencil8') ? 'depth-only' : 'all';
+}
+
+/**
  * Camera motion from depth on a bare `GPUDevice`: depth + this and last
  * frame's camera matrices → a contract motion texture (CONTRACT.md: NDC delta,
  * flag 2 on surfaces, 0 on background, 4 with no previous position; `.w` the
@@ -30,6 +61,7 @@ export class MotionFromDepth<THandle = GPUTexture> {
 
     private readonly _allocate: TextureAllocator<THandle>;
     private _pipeline: GPUComputePipeline | null = null;
+    private _layout: GPUBindGroupLayout | null = null;
     private readonly _constants: GPUBuffer;
     private _width = 0;
     private _height = 0;
@@ -57,9 +89,20 @@ export class MotionFromDepth<THandle = GPUTexture> {
     /** Compiles the pipeline. */
     async init(): Promise<void> {
         const label = 'motion-camera';
+        // Explicit, not 'auto': the depth binding must be 'unfilterable-float', the
+        // one sample type both a depth aspect and r32float/r16float bind to.
+        this._layout = this.device.createBindGroupLayout({
+            label,
+            entries: [
+                { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+                { binding: 1, visibility: GPUShaderStage.COMPUTE, texture: { sampleType: 'unfilterable-float' } },
+                { binding: 2, visibility: GPUShaderStage.COMPUTE, storageTexture: { access: 'write-only', format: 'rgba16float' } },
+                { binding: 3, visibility: GPUShaderStage.COMPUTE, storageTexture: { access: 'write-only', format: 'r32float' } },
+            ],
+        });
         this._pipeline = await this.device.createComputePipelineAsync({
             label,
-            layout: 'auto',
+            layout: this.device.createPipelineLayout({ label, bindGroupLayouts: [this._layout] }),
             compute: { module: this.device.createShaderModule({ label, code: CAMERA_MOTION_SHADER }), entryPoint: 'main' },
         });
     }
@@ -128,12 +171,15 @@ export class MotionFromDepth<THandle = GPUTexture> {
     /**
      * Depth → camera motion + linear depth. Call once per frame, before anything reads them.
      * @param encoder - Command encoder
-     * @param depth - Render-res depth (any depth format)
+     * @param depth - Render-res depth with `TEXTURE_BINDING`: any depth format
+     * (a depth-stencil one through its depth aspect), or `r32float` / `r16float`
+     * holding the same values ({@link MOTION_DEPTH_FORMATS}). Single-sampled.
      * @param matrices - This frame's camera matrices
      * @param timestampWrites - GPU timestamps around the pass
      */
     encode(encoder: GPUCommandEncoder, depth: GPUTexture, matrices: CameraMatrices, timestampWrites?: GPUComputePassTimestampWrites): void {
-        if (!this._pipeline) throw new Error('MotionFromDepth: await init() first.');
+        if (!this._pipeline || !this._layout) throw new Error('MotionFromDepth: await init() first.');
+        const aspect = depthInputAspect(depth.format);
         const motion = this.motion;
         const data = new Float32Array(MOTION_CONSTANTS_BYTES / 4);
         const viewZRow = [matrices.view[2], matrices.view[6], matrices.view[10], matrices.view[14]];
@@ -150,13 +196,9 @@ export class MotionFromDepth<THandle = GPUTexture> {
         this._prevViewProjection.set(Array.from(matrices.viewProjection));
         this._prevViewZRow.set(viewZRow);
 
-        const depthView = depth.createView({
-            aspect: depth.format.includes('stencil') ? 'depth-only' : 'all',
-            baseMipLevel: 0,
-            mipLevelCount: 1,
-        });
+        const depthView = depth.createView({ aspect, baseMipLevel: 0, mipLevelCount: 1 });
         const bindGroup = this.device.createBindGroup({
-            layout: this._pipeline.getBindGroupLayout(0),
+            layout: this._layout,
             entries: [
                 { binding: 0, resource: { buffer: this._constants } },
                 { binding: 1, resource: depthView },

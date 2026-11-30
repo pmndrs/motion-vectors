@@ -108,6 +108,35 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # Motion from depth and the cut detector from every depth format and from
+  # r32float / r16float holding the same depth: products equal byte for byte
+  # (scripts/check-depth-formats.mjs).
+  depth-formats:
+    name: depth formats (SwiftShader)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chrome for Testing
+        run: |
+          path=$(npx -y @puppeteer/browsers@2 install chrome@stable --path "$RUNNER_TEMP/cft" --format '{{path}}')
+          echo "CHROME_PATH=$path" >> "$GITHUB_ENV"
+          "$path" --version
+      - name: Depth formats check
+        run: node scripts/check-depth-formats.mjs --adapter swiftshader --width 640 --height 360
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: depth-formats
+          path: results/depth-formats
+          if-no-files-found: warn
+          retention-days: 14
+
   # Babylon's own velocity against exact motion (scripts/audit-babylon.mjs,
   # docs/MOTION.md §11). The floor and rigid-box controls must read exact; the
   # other rows are findings, reported, not bars.
