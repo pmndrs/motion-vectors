@@ -26,7 +26,8 @@ No optical flow yet. That is deliberately gated on the results here (§8).
 | Warping error | `src/webgpu/WarpingError.ts`, `shaders/warpingError.ts` | §5's metric for benches: one motion field, its own history, the mask on the field's `.w`, a bilinear or Catmull-Rom resample of the previous image (§9). |
 | Resample meter | `lab/resample.html`, `scripts/measure-resample.mjs` | Synthetic images under exact sub-pixel translation, judged by `WarpingError` per resample filter: the filter's own bias, with and without genuine flicker (§9, "Resampling bias"). |
 | `MotionAnalyzer` | `src/webgpu/MotionAnalyzer.ts` | Engine-free orchestration of the lab's passes on a bare `GPUDevice` (its own copy of the `TextureAllocator` seam); motion from depth is a `MotionFromDepth` it owns. |
-| Motion lab | `lab/` | The package's own scenes (deformers, move-then-hold cases, water, a courtyard camera track and a cut timeline) with oracle materials. No upscaler. |
+| `MotionOracle` | `src/three/MotionOracle.ts` | The oracle: per instrumented mesh, an MRT output with the exact previous position of the surface point, from its own camera and model-matrix history plus the author's `previousLocal` for deformations (§7). Public in `/three` since 2026-11-30, so a consumer can audit its own scene; it lived in `lab/src/oracle.ts` before. |
+| Motion lab | `lab/` | The package's own scenes (deformers, move-then-hold cases, water, a courtyard camera track and a cut timeline) instrumented with `MotionOracle`. No upscaler. |
 | Lab driver | `scripts/measure-motion.mjs` | Experiments `oracle`, `deformers`, `cases`, `ticks`, `jitter`, `water`, `track`, `cuts`, `warp`, `node`, `cost`, plus `probe`. |
 | Upscaler probe | in pmndrs/upscaler: `bench/motion-upscaler.html`, `scripts/measure-motion-upscaler.mjs` | The upscaler's consumer of the package: Q19/Q10 through native / bilinear / spatial / temporal (`audit-q19`, `warp`, `cut`). Stays in the upscaler. |
 

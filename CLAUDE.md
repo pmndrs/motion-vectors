@@ -52,7 +52,8 @@ workflow's header and PLAN.md gate P.
    `output`, `velocity`, `oracle`; three only fills `positionPrevious` (skinning,
    instancing) when an MRT output is named `velocity`.
 4. **Oracle materials need their own material per mesh** (`material.mrtNode`).
-   A shared material would share one previous model matrix.
+   A shared material would share one previous model matrix. `MotionOracle`
+   (`src/three/MotionOracle.ts`, public) refuses a shared one.
 5. **The comparison's fixed-point sums fit a u32 up to 1920×1080**
    (`motionCompare.ts`); larger frames need a coarser fixed point.
 6. `renderer.backend.get(texture).texture` is private three API

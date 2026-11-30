@@ -94,7 +94,8 @@ itself, but none of its real motion either) and flag 3.
 
 The lab renders an oracle next to each producer: per-object materials that
 re-evaluate the scene's analytic state at the previous frame and write the exact
-contract value for the same rasterized point. The comparison is per pixel, in
+contract value for the same rasterized point (`MotionOracle`, exported from
+`/three` so a consumer can run the same audit on its own scene). The comparison is per pixel, in
 render pixels of endpoint error (`src/shaders/motionCompare.ts`), so it needs no
 image warping and has no aliasing noise.
 
