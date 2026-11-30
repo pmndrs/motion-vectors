@@ -20,7 +20,8 @@ must mean and measures any source against it.
 - **`@pmndrs/motion-vectors/three`**: a drop-in `velocity` for three.js
   `WebGPURenderer` that is exact where three's is not: `positionNode`
   deformation, morph targets, `displacementMap`, several renders per frame
-  ([docs/MOTION.md](docs/MOTION.md) §8).
+  ([docs/MOTION.md](docs/MOTION.md) §8). Plus `MotionOracle`, the exact
+  reference the lab audits a scene's velocity against.
 
 ```bash
 npm install @pmndrs/motion-vectors
@@ -101,6 +102,66 @@ depthMotion.update({
 `encode(encoder, frame)` does the same into your own command encoder.
 Reversed depth works; a logarithmic depth buffer can't be unprojected and is
 refused.
+
+### Auditing a scene's motion (oracle)
+
+`MotionOracle` is what the lab audits three's `velocity` with, for your own
+scene. Each mesh you instrument writes one more MRT output: where the surface
+point under the pixel was last frame, from the oracle's own history.
+`MotionAnalyzer.encodeCompare` (`/webgpu`) then scores any motion field against
+it, per pixel and per object, in render pixels. Oracle and velocity describe
+the same rasterized point, so the comparison involves no image warping.
+
+```ts
+import * as THREE from 'three/webgpu';
+import { mrt, output, velocity } from 'three/tsl';
+import { getGPUTexture, MotionOracle, ORACLE_OUTPUT } from '@pmndrs/motion-vectors/three';
+import { MotionAnalyzer } from '@pmndrs/motion-vectors/webgpu';
+
+const oracle = new MotionOracle();
+oracle.instrument(car, 1); // rigid motion: the oracle reads matrixWorld
+oracle.instrument(flag, 2, flagPositionAt(oracle.previousTime)); // deforming: last frame's local position, from your own math
+
+const target = new THREE.RenderTarget(width, height, { count: 3, type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(width, height) });
+['output', 'velocity', ORACLE_OUTPUT].forEach((name, i) => (target.textures[i].name = name)); // MRT routes by name
+renderer.setMRT(mrt({ output, velocity, [ORACLE_OUTPUT]: oracle.staticNode }));
+
+const analyzer = new MotionAnalyzer(device); // renderer.backend.device
+await analyzer.init();
+analyzer.configure(width, height);
+
+// Per frame, from renderer.setAnimationLoop (see the limits below), after the
+// scene's matrices update. viewProjection: the unjittered projection × view.
+oracle.beginFrame(viewProjection, time, camera.matrixWorldInverse);
+renderer.setRenderTarget(target);
+renderer.render(scene, camera);
+const encoder = device.createCommandEncoder();
+analyzer.beginFrame(encoder);
+analyzer.encodeCompare(encoder, getGPUTexture(renderer, target.textures[2]), [getGPUTexture(renderer, target.textures[1])]);
+device.queue.submit([encoder.finish()]);
+const { compare } = await analyzer.readStats(); // one read in flight at a time
+// compare[id].candidates[1].meanError: velocity's mean endpoint error in px (candidate 0 is zero motion)
+```
+
+What the oracle covers:
+
+- **On its own:** camera motion of everything drawn, and rigid motion
+  (`matrixWorld`) of each instrumented mesh. Everything not instrumented is
+  object 0, assumed static.
+- **Only through `previousLocal`:** every deformation. That means skinning,
+  morph targets, `InstancedMesh` and `BatchedMesh` instance matrices,
+  `positionNode` and `displacementMap`. Pass last frame's local position as a
+  node, re-evaluated from your scene's state at the previous frame (last
+  frame's bone or instance matrices, morph weights or `oracle.previousTime`).
+  The lab's scenes do this for each of them (`lab/src/scenes/`). Never build it
+  from three's own previous data, or the audit compares three with itself.
+  Without it a deforming mesh counts as rigid, and the oracle is wrong there.
+- **Limits:** object ids 1–7. Each instrumented mesh needs its own node
+  material, and `instrument` replaces that material's `mrtNode`. The
+  comparison's sums hold up to 1920×1080. three's `velocity` rolls its camera
+  history once per animation-loop frame, so renders outside
+  `setAnimationLoop`, or several per frame, measure that bug too
+  ([CONTRACT.md](CONTRACT.md), "Frame").
 
 ## Cut detection (raw WebGPU)
 

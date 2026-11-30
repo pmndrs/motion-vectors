@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { checker, color as colorNode, mix, uv } from 'three/tsl';
 
-import type { Oracle } from '../oracle';
+import type { MotionOracle } from '../../../src/three/index.js';
 
 /** A named frame range of a timeline, inclusive. */
 export interface Segment {
@@ -35,7 +35,7 @@ export interface LabScene {
 }
 
 /** Builds a fresh scene; `fresh` scenes get new materials (shader builds). */
-export type SceneFactory = (oracle: Oracle) => LabScene;
+export type SceneFactory = (oracle: MotionOracle) => LabScene;
 
 /** Frames per second of every lab timeline. */
 export const FPS = 60;

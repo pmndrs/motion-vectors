@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mrt, output, texture, velocity } from 'three/tsl';
 
 import { earthMovers, jensenShannon } from '../../src/index.js';
-import { createThreeTextureAllocator, getGPUTexture, MotionFromDepthPass, MotionVectors } from '../../src/three/index.js';
+import { createThreeTextureAllocator, getGPUTexture, MotionFromDepthPass, MotionOracle, MotionVectors, ORACLE_OUTPUT } from '../../src/three/index.js';
 import {
     type CutResult,
     WarpingError,
@@ -15,7 +15,6 @@ import {
     type ResidualStats,
 } from '../../src/webgpu/index.js';
 import { THREE_REVISION, UPSTREAM } from '../../src/three/upstream.js';
-import { Oracle, ORACLE_OUTPUT } from './oracle';
 import { createCases } from './scenes/cases';
 import { FPS, type LabScene, type SceneFactory } from './scenes/common';
 import { createCourtyard } from './scenes/courtyard';
@@ -213,7 +212,7 @@ const quadMaterial = quad.material as THREE.MeshBasicNodeMaterial;
 //* Scenes
 interface LoadedScene {
     lab: LabScene;
-    oracle: Oracle;
+    oracle: MotionOracle;
     mrt: ReturnType<typeof mrt>;
 }
 const loaded = new Map<string, LoadedScene>();
@@ -227,7 +226,7 @@ function load(name: string, source: MotionSource, fresh: boolean, throwaway: boo
     const key = `${name}:${source}`;
     let entry = throwaway ? undefined : loaded.get(key);
     if (!entry || fresh) {
-        const oracle = new Oracle();
+        const oracle = new MotionOracle();
         const engine = source === 'node' ? motionVectors.velocity : velocity;
         entry = { lab: factory(oracle), oracle, mrt: mrt({ output, velocity: engine, [ORACLE_OUTPUT]: oracle.staticNode }) };
         if (!throwaway) loaded.set(key, entry);

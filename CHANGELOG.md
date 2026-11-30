@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### `@pmndrs/motion-vectors/three`
+
+- `MotionOracle` and `ORACLE_OUTPUT`: the oracle the lab audits three's
+  `velocity` with, now public, so a consumer can run the oracle audit
+  (`MotionAnalyzer.encodeCompare`) on its own three scene. It knows camera
+  and rigid (`matrixWorld`) motion by itself. Deformations (skinning, morphs,
+  instancing, batching, `positionNode`, `displacementMap`) need the caller's
+  `previousLocal`. Moved from `lab/src/oracle.ts`, unchanged, plus argument
+  checks: object ids 1–7, one node material per instrumented mesh.
+- `UPSTREAM`, `threeHandles`, `THREE_REVISION`, `UpstreamCase`,
+  `UpstreamCaseId`: the table of what three's own `velocity` handles per
+  release (R12), which the node defers to, now exported.
+
 ## 0.1.1 (2026-11-20)
 
 ### `@pmndrs/motion-vectors/webgpu`
