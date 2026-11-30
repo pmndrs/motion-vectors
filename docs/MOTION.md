@@ -582,6 +582,43 @@ right before it in the same encoder, where before it ran in an earlier submit.
 Two later runs on a quiet GPU (2026-11-18) read 32.8 µs both times, so the
 rise is real, not noise; the layout is the likely cause, not yet isolated.
 
+### Depth in a float colour texture (2026-11-30)
+
+0.1.x declared `MotionFromDepth`'s depth as `texture_depth_2d`, so only a depth
+format bound. A host that keeps depth in a one-channel float colour texture (a
+deferred G-buffer's depth, or depth a compute pass wrote, which can't write a
+depth format) couldn't bind it ("None of the supported sample types (Float |
+UnfilterableFloat) … match the expected sample types (Depth)"); pmndrs/gi copied
+its `r32float` depth into a `depth32float` each frame to work around it.
+
+The pass now reads `texture_2d<f32>` with `textureLoad(…).r` through an
+explicit `unfilterable-float` layout, the one sample type a depth format's
+depth aspect and `r32float` / `r16float` both bind to. Nothing else in the
+package takes the host's depth: `CutDetector` reads motion from depth's
+products, `MotionAnalyzer.encodeCameraMotion` and `MotionFromDepthPass` hand
+the depth to `MotionFromDepth`, and `WarpingError` takes the r32float *linear*
+depth motion from depth writes. Other formats (`rgba16float`, `stencil8`, …) are
+refused with an error naming the format (`MOTION_DEPTH_FORMATS`).
+
+`npm run check:depth-formats` (`lab/depth-formats.html`) renders three frames
+(a first frame, a small camera move with sky in view, a jump) into each depth
+format and runs `MotionFromDepth` and `CutDetector` on it and on an `r32float`
+written from it by a compute pass that reads the depth through
+`texture_depth_2d`, 0.1.x's binding. `r16float` is checked the other way, against a
+`depth32float` written from it through `frag_depth`. Motion, linear depth, the
+cut verdict and the cut flag are compared byte for byte:
+
+| Run | Result |
+|---|---|
+| RTX 3060 Laptop (D3D12), 1280×720: depth16unorm, depth24plus, depth24plus-stencil8, depth32float, depth32float-stencil8 vs r32float; r16float vs depth32float | **identical** on every product and frame. Small move: no cut, 1.1 % inconsistent, 64 % surface, up to 36 px of motion; jump: a cut |
+| SwiftShader, 640×360, the same | identical |
+| `cuts,oracle --check`, RTX 3060 Laptop, 1280×720 | every bar holds; GPU detector 0 px apart from the audit on all 569 frames |
+
+Equal products against the `texture_depth_2d` copy also say the new binding
+reads a depth format exactly as the old one did, so depth-format hosts see no
+change. (The GPU was shared with other work during these runs, so they carry
+no timings.)
+
 ### Warping error as an export (2026-11-18)
 
 `WarpingError` (`src/webgpu/WarpingError.ts`) is §5's metric as a product

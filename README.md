@@ -100,8 +100,9 @@ depthMotion.update({
 ```
 
 `encode(encoder, frame)` does the same into your own command encoder.
-Reversed depth works; a logarithmic depth buffer can't be unprojected and is
-refused.
+`depth` can also be a one-channel float colour texture holding device depth
+(`RedFormat` with `FloatType` or `HalfFloatType`). Reversed depth works; a
+logarithmic depth buffer can't be unprojected and is refused.
 
 ### Auditing a scene's motion (oracle)
 
@@ -184,6 +185,12 @@ cuts.encode(encoder, fromDepth, { motions: [velocityTexture] }); // velocity is 
 fromDepth.endFrame();
 // Your temporal pass binds cuts.flag.gpu and resets where .r is 1.
 ```
+
+`depthTexture` is the depth the frame rendered, with `TEXTURE_BINDING`: any
+depth format (a depth-stencil one through its depth aspect), or an `r32float` /
+`r16float` colour texture holding the same device depth, such as a G-buffer's
+depth or one a compute pass wrote. The same depth values give the same results
+bit for bit in either (`MOTION_DEPTH_FORMATS`).
 
 The signal is the share of surface pixels no motion (zero, camera, the
 engine's velocity) maps onto a matching previous depth. Lighting changes,
@@ -306,6 +313,7 @@ npm run lab        # http://localhost:5611 (Chrome/Edge with WebGPU)
 npm run measure    # every experiment, headless over CDP, exact GPU readback (~2.5 min)
 npm run check:gpu  # the conformance bars; add -- --adapter swiftshader for no GPU
 npm run measure:resample  # WarpingError's resample filters on exact sub-pixel translations (~1 min)
+npm run check:depth-formats  # motion from depth and cuts: depth formats vs r32float/r16float, byte for byte
 ```
 
 Results land in `results/<label>/` (gitignored).

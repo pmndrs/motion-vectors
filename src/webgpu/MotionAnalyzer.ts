@@ -296,7 +296,7 @@ export class MotionAnalyzer<THandle = GPUTexture> {
     /**
      * Depth → camera motion + linear depth. Call once per frame, first.
      * @param encoder - Command encoder
-     * @param depth - Render-res depth (any depth format)
+     * @param depth - Render-res depth: any depth format, or `r32float` / `r16float` (`MotionFromDepth.encode`)
      * @param matrices - This frame's camera matrices
      * @param timestampWrites - GPU timestamps around the pass
      */
